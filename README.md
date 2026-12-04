@@ -82,6 +82,7 @@ Older runs without JUnit output cannot serve as JUnit history. This tool consume
 
 JUnit failure/error messages and stacktraces are normalized before grouping and historical comparisons:
 
+- When a testcase contains both `<failure>` and `<error>` elements, only its `<failure>` elements are used. Error-only testcases are still included.
 - HTML entities are decoded, including decimal and hexadecimal references, named entities, and up to four nested escaping layers. For example, `&#10;&#10;` becomes two newline characters, `&#xA;` becomes a newline, and `&quot;` becomes a quotation mark.
 - Windows and carriage-return line endings are normalized to newline characters.
 - If a `StackTrace:` or `Stack Trace:` section exists, the first section is used. The summary starts at its first `at ...` stack frame, skipping preceding test headings and error prose. Without a stack frame, the selected text's first line is retained.
@@ -186,6 +187,9 @@ java -cp 'target/triage-test-classes:lib/*' GitHubActionsTriageTest
 These checks cover JUnit failures/errors/skips, first-frame stacktrace selection, decoded failure-message entities, XML entity rejection, grouping and historical comparisons, browser identities, HTML escaping, missing reports, Allure test links and ambiguity fallback, Jira matching and pagination through a local HTTP fixture, and the downloader with a mocked `gh` command. They do not require GitHub or Jira credentials.
 
 ## IDE:
+The Maven project declares the dependencies used by the source. Import or reload
+`pom.xml` in your IDE and use a JDK (not a browser Java runtime) to build it.
+
 Easy to integrate the project with Intellij, JDK 8.
 
 Import the project in IntelliJ:

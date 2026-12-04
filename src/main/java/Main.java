@@ -422,7 +422,8 @@ public class Main {
 
     /**
      * Parses JUnit cases with external XML entities disabled.
-     * Failures and errors contribute triage observations; skipped cases do not.
+     * Failures contribute triage observations; errors do so only when no failure is present.
+     * Skipped cases do not contribute observations.
      * GitHub mode validates the report root and uses structured suite/class/test identities.
      *
      * @param jUnitReportXml JUnit report text
@@ -498,13 +499,11 @@ public class Main {
                     testUrl = testCount < 2 ? testUrl : testUrl.concat("_").concat(String.valueOf(testCount));
                 }
                 NodeList failureNodes = testCaseElement.getElementsByTagName("failure");
-                FailuresMatchResult failuresMatchResult = matchTestCaseFailures(failureNodes, testUrl, testName, shortTestName, buildNumber, nodeUrl, toolArgs, githubActions);
+                NodeList errorNodes = testCaseElement.getElementsByTagName("error");
+                NodeList selectedNodes = failureNodes.getLength() > 0 ? failureNodes : errorNodes;
+                FailuresMatchResult failuresMatchResult = matchTestCaseFailures(selectedNodes, testUrl, testName, shortTestName, buildNumber, nodeUrl, toolArgs, githubActions);
                 matchedFailedTests.addAll(failuresMatchResult.matchedFailedTests);
                 testsFailures.putAll(failuresMatchResult.testsFailures);
-                NodeList errorNodes = testCaseElement.getElementsByTagName("error");
-                FailuresMatchResult errorsMatchResult = matchTestCaseFailures(errorNodes, testUrl, testName, shortTestName, buildNumber, nodeUrl, toolArgs, githubActions);
-                matchedFailedTests.addAll(errorsMatchResult.matchedFailedTests);
-                testsFailures.putAll(errorsMatchResult.testsFailures);
                 if (toolArgs.computeStabilityList) {
                     String stabilityTestName = testCaseElement.getAttribute("classname").concat("&").concat(shortTestName);
                     Boolean failedStatus = failureNodes.getLength() != 0 || errorNodes.getLength() != 0;
