@@ -30,6 +30,7 @@ public class GitHubActionsTriageTest {
             rejected = true;
         }
         check(rejected, "External entities must be rejected");
+        verifyFailurePrecedence(toolArgs);
         verifyLinkTargets();
         verifyFailureStacktrace(toolArgs);
         verifyFailureEntities(toolArgs);
@@ -40,6 +41,31 @@ public class GitHubActionsTriageTest {
         verifyJiraPagination();
         verifyDownloader();
         System.out.println("GitHub Actions triage checks passed");
+    }
+
+    private static void verifyFailurePrecedence(ToolArgs toolArgs) throws Exception {
+        String failure = "<failure message='preferred'>failure trace</failure>";
+        String error = "<error message='ignored'>error trace</error>";
+        for (boolean githubActions : new boolean[] {false, true}) {
+            for (String elements : new String[] {failure + error, error + failure}) {
+                String xml = "<testsuite><testcase classname='Booking' name='guest'>"
+                        + elements + "</testcase></testsuite>";
+                FailuresMatchResult result = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs, githubActions);
+                check(result.testsFailures.size() == 1, "A testcase with failure and error must produce one observation");
+                check(result.testsFailures.values().iterator().next().failureToCompare.contains("preferred"),
+                        "The failure must be retained instead of the error");
+                toolArgs.htmlGenerator = new HtmlGenerator();
+                Main.printTheCommonFailures(toolArgs, result.testsFailures);
+                String html = toolArgs.htmlGenerator.getContent();
+                check(html.contains("<td>1</td>") && !html.contains("ignored"),
+                        "The common-failures report must count only the failure");
+            }
+            String xml = "<testsuite><testcase classname='Booking' name='guest'>"
+                    + failure + "<failure message='another'>other trace</failure>" + error
+                    + "</testcase></testsuite>";
+            check(Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs, githubActions).testsFailures.size() == 2,
+                    "Multiple failure elements must be retained");
+        }
     }
 
     /** Verifies report links open safely in a new tab while preserving HTML escaping. */
