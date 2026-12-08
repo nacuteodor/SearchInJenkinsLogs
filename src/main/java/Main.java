@@ -401,7 +401,46 @@ public class Main {
             }
             text = decoded;
         }
-        return text.replace("\r\n", "\n").replace('\r', '\n');
+        text = text.replace("\r\n", "\n").replace('\r', '\n');
+        String workspacePath = System.getenv("WORKSPACE");
+        if (workspacePath == null || workspacePath.trim().isEmpty()) {
+            workspacePath = System.getenv("GITHUB_WORKSPACE");
+        }
+        if (workspacePath == null || workspacePath.trim().isEmpty()) {
+            workspacePath = System.getProperty("user.dir");
+        }
+        return removeWorkspacePath(text, workspacePath);
+    }
+
+    /**
+     * Removes a workspace-root prefix from paths embedded in failure text.
+     * Both slash styles are accepted so reports remain portable across agents.
+     *
+     * @param text normalized failure message or stacktrace
+     * @param workspacePath workspace root to remove
+     * @return text with workspace-rooted paths made relative
+     */
+    static String removeWorkspacePath(String text, String workspacePath) {
+        if (workspacePath == null || workspacePath.trim().isEmpty()) {
+            return text;
+        }
+        String root = workspacePath.trim();
+        while (root.length() > 1 && (root.endsWith("/") || root.endsWith("\\"))) {
+            root = root.substring(0, root.length() - 1);
+        }
+        if (root.equals("/") || root.equals("\\")) {
+            return text;
+        }
+        StringBuilder rootPattern = new StringBuilder();
+        for (char character : root.toCharArray()) {
+            if (character == '/' || character == '\\') {
+                rootPattern.append("[/\\\\]");
+            } else {
+                rootPattern.append(Pattern.quote(String.valueOf(character)));
+            }
+        }
+        rootPattern.append("[/\\\\]");
+        return Pattern.compile(rootPattern.toString()).matcher(text).replaceAll("");
     }
 
     /**
