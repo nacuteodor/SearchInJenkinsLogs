@@ -32,6 +32,7 @@ public class GitHubActionsTriageTest {
         check(rejected, "External entities must be rejected");
         verifyFailurePrecedence(toolArgs);
         verifyLinkTargets();
+        verifyWorkspacePaths();
         verifyFailureStacktrace(toolArgs);
         verifyFailureEntities(toolArgs);
         verifyOptionalConfiguration();
@@ -86,6 +87,22 @@ public class GitHubActionsTriageTest {
             check(new HtmlGenerator().addLink("test", target).getContent().contains("target=\"_blank\""),
                 "Valid HTTP(S) and relative links must retain safe new-tab behavior");
         }
+    }
+
+    /** Verifies absolute workspace prefixes are removed without matching similarly named paths. */
+    private static void verifyWorkspacePaths() {
+        String workspace = "/home/runner/work/example/example";
+        String failure = "at Page.click (" + workspace + "/qa/src/page.ts:12:3)";
+        check(Main.removeWorkspacePath(failure, workspace)
+                        .equals("at Page.click (qa/src/page.ts:12:3)"),
+                "Failure paths must retain only the path relative to the workspace");
+        String neighboringPath = "at Page.click (" + workspace + "-other/qa/src/page.ts:12:3)";
+        check(Main.removeWorkspacePath(neighboringPath, workspace).equals(neighboringPath),
+                "Only a complete workspace path segment may be removed");
+        String windowsFailure = "at Page.click (C:\\agent\\_work\\repo\\repo\\src\\page.ts:12:3)";
+        check(Main.removeWorkspacePath(windowsFailure, "C:\\agent\\_work\\repo\\repo")
+                        .equals("at Page.click (src\\page.ts:12:3)"),
+                "Workspace paths with Windows separators must also be made relative");
     }
 
         /**
