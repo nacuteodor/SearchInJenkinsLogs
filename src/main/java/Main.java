@@ -80,7 +80,8 @@ public class Main {
     private static final String runsNumberUrlJsonPath = "$.runs[?(@.number == %d)].url";
     private static final String KEYS_SEPARATOR = "#";
     private static final Pattern FAILURE_FILE_PATH = Pattern.compile(
-            "(?<![\\w./\\\\:@-])(?:(?:[A-Za-z]:[\\\\/]|[\\\\/]{1,2})"
+            "(?<![\\w./\\\\:@-])(?:(?i:file)://(?:/(?=[A-Za-z]:[\\\\/]))?)?"
+            + "(?:(?:[A-Za-z]:[\\\\/]|[\\\\/]{1,2})"
             + "(?:[^\\\\/\\r\\n:()\"'<>|?*]+[\\\\/])+[^\\\\/\\r\\n:()\"'<>|?*]+?"
             + "|(?:[^\\\\/\\s:()\"'<>|?*]+[\\\\/])+[^\\\\/\\s:()\"'<>|?*]+?)"
             + "(?:\\.[\\p{Alnum}_+-]+(?=:\\d|[\\s)\\],;\"']|$)|(?=:\\d))");
@@ -392,7 +393,7 @@ public class Main {
     }
 
     /**
-     * Shortens recognized local file paths to their parent folder and filename for display.
+     * Shortens recognized local file paths and file URIs to their parent folder and filename for display.
      * Paths must have a filename extension or a line-number suffix; line and column numbers
      * are preserved. The comparison signature is not modified.
      *

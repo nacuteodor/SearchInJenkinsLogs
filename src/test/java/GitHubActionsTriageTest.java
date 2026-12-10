@@ -167,14 +167,23 @@ public class GitHubActionsTriageTest {
                 "test/pages/components/common/ancillariesPageBase.js:85:9",
                 "C:\\Jenkins Agent\\workspace\\job\\components\\common\\ancillariesPageBase.js:85:9",
                 "/home/agent/components/common/runner:85",
-                "/home/agent/my project/test/parent folder/test file.js:4"
+                "/home/agent/my project/test/parent folder/test file.js:4",
+                "file:///home/jenkins/agent/workspace/OPERA_PI_UI_Tests_Matrix/Browser/chrome/"
+                        + "BrowserResolution/desktop/EnvironmentValue/dit/Feature/BaselineTests/"
+                        + "LocaleValue/de-de/label/jenkins-agent/node_modules/expect-webdriverio/"
+                        + "lib/matchers/element/toHaveText.js:85:9",
+                "file:///C:/Jenkins%20Agent/workspace/job/matchers/element/toHaveText.js:85:9",
+                "file://node_modules/expect-webdriverio/lib/matchers/element/toHaveText.js:85:9"
         };
         String[] shortened = {
                 "common/ancillariesPageBase.js:85:9",
                 "common/ancillariesPageBase.js:85:9",
                 "common\\ancillariesPageBase.js:85:9",
                 "common/runner:85",
-                "parent folder/test file.js:4"
+                "parent folder/test file.js:4",
+                "element/toHaveText.js:85:9",
+                "element/toHaveText.js:85:9",
+                "element/toHaveText.js:85:9"
         };
         for (boolean githubActions : new boolean[] {false, true}) {
             for (int i = 0; i < paths.length; i++) {
@@ -192,6 +201,14 @@ public class GitHubActionsTriageTest {
                         "Report must shorten local paths in both frame and message without changing URLs or prose");
                 check(failure.failureToCompare.contains(paths[i]),
                         "Shortening display paths must not alter comparison signatures");
+                if (paths[i].startsWith("file:///home/jenkins/")) {
+                    toolArgs.htmlGenerator = new HtmlGenerator();
+                    FailuresMatchResult result = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs, githubActions);
+                    Main.printTheCommonFailures(toolArgs, result.testsFailures);
+                    String html = toolArgs.htmlGenerator.getContent();
+                    check(html.contains("element/toHaveText.js:85:9") && !html.contains("file:///home/jenkins/"),
+                            "The HTML report must shorten Jenkins file URIs");
+                }
             }
         }
         String longPath = "/agent/" + String.join("/", java.util.Collections.nCopies(60, "workspace"))
