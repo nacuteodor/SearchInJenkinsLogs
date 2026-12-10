@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.apache.commons.collections4.map.HashedMap;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -50,6 +51,7 @@ public class ToolArgs implements Cloneable {
     private static final String NODE_URL_FILTER = "nodeUrlFilter";
     private static final String SEARCHED_TEXT = "searchedText";
     private static final String GROUP_TESTS_FAILURES = "groupTestsFailures";
+    private static final String FAILURE_WORKSPACE_PREFIX_REGEX = "failureWorkspacePrefixRegex";
     private static final String DIFF_THRESHOLD = "diffThreshold";
     private static final String BACKUP_JOB = "backupJob";
     private static final String USE_BACKUP = "useBackup";
@@ -84,6 +86,8 @@ public class ToolArgs implements Cloneable {
     String backupPath;
     String artifactsFilters;
     String searchedText;
+    private String failureWorkspacePrefixRegex;
+    Pattern failureWorkspacePrefixPattern;
     Integer threadPoolSize;
     private String threadPoolSizeString;
     Integer lastBuildsCount;
@@ -211,6 +215,9 @@ public class ToolArgs implements Cloneable {
         searchedText = getNonEmptyValue(SEARCHED_TEXT, searchedText);
         searchedText = searchedText == null ? "" : searchedText;
         System.out.println("Parameter ".concat(SEARCHED_TEXT).concat("=").concat(searchedText));
+        failureWorkspacePrefixRegex = getNonEmptyValue(FAILURE_WORKSPACE_PREFIX_REGEX, failureWorkspacePrefixRegex);
+        failureWorkspacePrefixPattern = isEmpty(failureWorkspacePrefixRegex) ? null : Pattern.compile(failureWorkspacePrefixRegex);
+        System.out.println("Parameter " + FAILURE_WORKSPACE_PREFIX_REGEX + "=" + failureWorkspacePrefixRegex);
         groupTestsFailuresString = getNonEmptyValue(GROUP_TESTS_FAILURES, groupTestsFailuresString);
         groupTestsFailures = isEmpty(groupTestsFailuresString) ? false : Boolean.valueOf(groupTestsFailuresString);
         System.out.println("Parameter ".concat(GROUP_TESTS_FAILURES).concat("=").concat(groupTestsFailures.toString()));
@@ -321,6 +328,7 @@ public class ToolArgs implements Cloneable {
         referenceBuildParamsFilterString = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(REFERENCE_BUILD_PARAMS_FILTER));
         nodeUrlFilter = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(NODE_URL_FILTER));
         searchedText = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(SEARCHED_TEXT));
+        failureWorkspacePrefixRegex = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(FAILURE_WORKSPACE_PREFIX_REGEX));
         groupTestsFailuresString = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(GROUP_TESTS_FAILURES));
         diffThresholdString = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(DIFF_THRESHOLD));
         backupJobString = JsonPath.using(conf).parse(configJson).read(PATH_PREFIX.concat(BACKUP_JOB));

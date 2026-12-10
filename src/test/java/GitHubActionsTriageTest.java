@@ -33,6 +33,7 @@ public class GitHubActionsTriageTest {
         verifyFailurePrecedence(toolArgs);
         verifyLinkTargets();
         verifyWorkspacePaths();
+        verifyConfiguredWorkspacePrefix();
         verifyFailureStacktrace(toolArgs);
         verifyFailureEntities(toolArgs);
         verifyOptionalConfiguration();
@@ -103,6 +104,59 @@ public class GitHubActionsTriageTest {
         check(Main.removeWorkspacePath(windowsFailure, "C:\\agent\\_work\\repo\\repo")
                         .equals("at Page.click (src\\page.ts:12:3)"),
                 "Workspace paths with Windows separators must also be made relative");
+    }
+
+    private static void verifyConfiguredWorkspacePrefix() throws Exception {
+        String property = "failureWorkspacePrefixRegex";
+        String previous = System.getProperty(property);
+        String pattern = "/home/jenkins/agent/workspace/OPERA_PI_UI_Tests_Matrix/"
+                + "Browser/[^/]+/BrowserResolution/[^/]+/EnvironmentValue/[^/]+/"
+                + "Feature/[^/]+/LocaleValue/[^/]+/label/[^/]+/";
+        String prefix = "/home/jenkins/agent/workspace/OPERA_PI_UI_Tests_Matrix/"
+                + "Browser/chrome/BrowserResolution/desktop/EnvironmentValue/uat/"
+                + "Feature/SmokeTests/LocaleValue/gb-en/label/jenkins-agent/";
+        String relative = "test/pages/components/common/ancillariesPageBase.js:85:9";
+        try {
+            System.setProperty(property, pattern);
+            ToolArgs configured = new ToolArgs();
+            for (boolean githubActions : new boolean[] {false, true}) {
+                String xml = "<testsuite><testcase classname='Example' name='failed'><failure message='at "
+                        + prefix + relative + "'>at Page.click (" + prefix + relative
+                        + ")</failure></testcase></testsuite>";
+                FailuresMatchResult result = Main.matchJUnitReportFailures(xml, "1", configured.jobUrl, configured, githubActions);
+                TestFailure failure = result.testsFailures.values().iterator().next();
+                check(failure.failureToCompare.equals("at Page.click (" + relative + ")\n: at " + relative + "\n"),
+                        "Configured workspace prefixes must be removed from both frame and message before comparison");
+                check(failure.failureToDisplay.equals(failure.failureToCompare),
+                        "The displayed failure must use the normalized comparison text");
+                configured.htmlGenerator = new HtmlGenerator();
+                Main.printTheCommonFailures(configured, result.testsFailures);
+                String html = configured.htmlGenerator.getContent();
+                check(html.contains(relative) && !html.contains(prefix),
+                        "The report must show the relative failure path");
+            }
+            String otherPrefix = prefix.replace("OPERA_PI_UI_Tests_Matrix", "OtherJob");
+            String xml = "<testsuite><testcase classname='Example' name='failed'><failure message='failure'>"
+                    + "at Page.click (" + otherPrefix + relative + ")</failure></testcase></testsuite>";
+            TestFailure unrelated = Main.matchJUnitReportFailures(xml, "1", configured.jobUrl, configured)
+                    .testsFailures.values().iterator().next();
+            check(unrelated.failureToCompare.contains(otherPrefix), "Unmatched paths must be preserved");
+
+            System.setProperty(property, "[");
+            boolean rejected = false;
+            try {
+                new ToolArgs();
+            } catch (java.util.regex.PatternSyntaxException expected) {
+                rejected = true;
+            }
+            check(rejected, "Invalid workspace prefix patterns must be rejected");
+        } finally {
+            if (previous == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previous);
+            }
+        }
     }
 
         /**

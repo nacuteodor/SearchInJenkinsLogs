@@ -32,6 +32,20 @@ For iOS app system logs, you could use this regular expression: -DsearchedText="
 Use [generate_failures_triage_report.sh](https://github.com/nacuteodor/SearchInJenkinsLogs/blob/master/generate_failures_triage_report.sh) script to create a Jenkins job that will generate a html triage report with all the failures and 3 tables:
  * grouping common failures - the 1st table;
  * comparison of the current build with the runs from the last 5 days: the new failed tests - the 2nd table; the failed tests with different failure message - the 3-rd table.;
+
+Failure paths may refer to a different Jenkins workspace than the reporting job. Set the optional
+`FAILURE_WORKSPACE_PREFIX_REGEX` job parameter to a Java regular expression matching the **test**
+workspace prefix, including its trailing slash. For example, for a matrix workspace:
+
+```text
+/home/jenkins/agent/workspace/OPERA_PI_UI_Tests_Matrix/Browser/[^/]+/BrowserResolution/[^/]+/EnvironmentValue/[^/]+/Feature/[^/]+/LocaleValue/[^/]+/label/[^/]+/
+```
+
+Adjust the pattern to the actual workspace layout; matching text is removed from failure messages
+and stacktraces before display, grouping, and comparison. Direct Java invocations can use
+`-DfailureWorkspacePrefixRegex='...'`, or set `failureWorkspacePrefixRegex` in the JSON config.
+When no pattern is provided, the existing `WORKSPACE`, `GITHUB_WORKSPACE`, or current-directory
+prefix handling remains in effect. Rebuild the bundled JAR after changing the Java sources.
   
 ## GitHub Actions JUnit triage reports
 

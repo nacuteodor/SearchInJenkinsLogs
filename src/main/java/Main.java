@@ -362,12 +362,12 @@ public class Main {
         }
         for (int failureNodeIndex = 0; failureNodeIndex < failureNodes.getLength(); failureNodeIndex++) {
             Element failureElement = (Element) failureNodes.item(failureNodeIndex);
-            String message = normalizeFailureText(failureElement.getAttribute("message"));
+            String message = normalizeFailureText(failureElement.getAttribute("message"), toolArgs.failureWorkspacePrefixPattern);
             if (toolArgs.searchInJUnitReports && Main.findSearchedTextInContent(toolArgs.searchedText, message)) {
                 matchedFailedTests.add(testUrl);
             }
             if (toolArgs.groupTestsFailures || toolArgs.showTestsDifferences) {
-                String stacktrace = normalizeFailureText(failureElement.getTextContent());
+                String stacktrace = normalizeFailureText(failureElement.getTextContent(), toolArgs.failureWorkspacePrefixPattern);
                 String[] stacktraceTokens = stacktrace.split("Stack ?Trace:\\h*\\n");
                 if (stacktraceTokens.length > 1) {
                     stacktrace = stacktraceTokens[1];
@@ -391,9 +391,10 @@ public class Main {
      * The resulting plain text must still be escaped when inserted into HTML.
      *
      * @param text message or stacktrace obtained from the parsed JUnit XML
+     * @param workspacePrefixPattern optional pattern matching a test workspace prefix
      * @return decoded plain text using newline characters for line breaks
      */
-    private static String normalizeFailureText(String text) {
+    private static String normalizeFailureText(String text, Pattern workspacePrefixPattern) {
         for (int layer = 0; layer < 4; layer++) {
             String decoded = StringEscapeUtils.unescapeHtml4(text);
             if (decoded.equals(text)) {
@@ -402,6 +403,9 @@ public class Main {
             text = decoded;
         }
         text = text.replace("\r\n", "\n").replace('\r', '\n');
+        if (workspacePrefixPattern != null) {
+            text = workspacePrefixPattern.matcher(text).replaceAll("");
+        }
         String workspacePath = System.getenv("WORKSPACE");
         if (workspacePath == null || workspacePath.trim().isEmpty()) {
             workspacePath = System.getenv("GITHUB_WORKSPACE");

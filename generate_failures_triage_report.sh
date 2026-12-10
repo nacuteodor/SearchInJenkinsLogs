@@ -27,6 +27,8 @@
 #   NODE_URL_FILTER      Java regex matching an entire matrix node URL; empty selects all.
 #   DIFF_THRESHOLD       Maximum failure-text difference percentage; 10 is typical.
 #                        Empty uses the Java tool's default threshold.
+#   FAILURE_WORKSPACE_PREFIX_REGEX  Java regex matching the test workspace prefix,
+#                        including its trailing separator, in failure text.
 #
 # Settings to configure in this script:
 #   JENKINS_API_URL       Reachable Jenkins API base URL; preferably without a trailing slash.
@@ -113,6 +115,7 @@ set -o pipefail && java -DjobUrl="${JENKINS_URL}job/$TESTS_JOB/" \
         -DconfigFile=$configFile \
         -DsearchInJUnitReports=false \
         -DsearchedText="" \
+        "-DfailureWorkspacePrefixRegex=${FAILURE_WORKSPACE_PREFIX_REGEX:-}" \
         -DgroupTestsFailures=true \
         -DdiffThreshold=$DIFF_THRESHOLD -cp searchinjenkinslogs.jar Main 2>&1 | tee output.txt
 
@@ -140,6 +143,7 @@ set -o pipefail && java -DjobUrl="${JENKINS_URL}job/$TESTS_JOB/" \
         -DconfigFile=$configFile \
         -DsearchInJUnitReports=false \
         -DsearchedText="" \
+        "-DfailureWorkspacePrefixRegex=${FAILURE_WORKSPACE_PREFIX_REGEX:-}" \
         -DshowTestsDifferences=true \
         -DgroupTestsFailures=false \
         -DdiffThreshold=$DIFF_THRESHOLD -cp searchinjenkinslogs.jar Main 2>&1 | tee -a output.txt
