@@ -34,6 +34,7 @@ public class GitHubActionsTriageTest {
         verifyLinkTargets();
         verifyWorkspacePaths();
         verifyConfiguredWorkspacePrefix();
+        verifyDisplayedFailurePaths(toolArgs);
         verifyFailureStacktrace(toolArgs);
         verifyFailureEntities(toolArgs);
         verifyOptionalConfiguration();
@@ -127,13 +128,14 @@ public class GitHubActionsTriageTest {
                 TestFailure failure = result.testsFailures.values().iterator().next();
                 check(failure.failureToCompare.equals("at Page.click (" + relative + ")\n: at " + relative + "\n"),
                         "Configured workspace prefixes must be removed from both frame and message before comparison");
-                check(failure.failureToDisplay.equals(failure.failureToCompare),
-                        "The displayed failure must use the normalized comparison text");
+                String displayedPath = "common/ancillariesPageBase.js:85:9";
+                check(failure.failureToDisplay.equals("at Page.click (" + displayedPath + ")\n: at " + displayedPath + "\n"),
+                        "The displayed failure must retain only the parent folder and filename");
                 configured.htmlGenerator = new HtmlGenerator();
                 Main.printTheCommonFailures(configured, result.testsFailures);
                 String html = configured.htmlGenerator.getContent();
-                check(html.contains(relative) && !html.contains(prefix),
-                        "The report must show the relative failure path");
+                check(html.contains(displayedPath) && !html.contains(prefix) && !html.contains(relative),
+                        "The report must show only the parent folder and filename");
             }
             String otherPrefix = prefix.replace("OPERA_PI_UI_Tests_Matrix", "OtherJob");
             String xml = "<testsuite><testcase classname='Example' name='failed'><failure message='failure'>"
@@ -159,6 +161,49 @@ public class GitHubActionsTriageTest {
         }
     }
 
+    private static void verifyDisplayedFailurePaths(ToolArgs toolArgs) throws Exception {
+        String[] paths = {
+                "/home/jenkins/agent/workspace/job/test/pages/components/common/ancillariesPageBase.js:85:9",
+                "test/pages/components/common/ancillariesPageBase.js:85:9",
+                "C:\\Jenkins Agent\\workspace\\job\\components\\common\\ancillariesPageBase.js:85:9",
+                "/home/agent/components/common/runner:85",
+                "/home/agent/my project/test/parent folder/test file.js:4"
+        };
+        String[] shortened = {
+                "common/ancillariesPageBase.js:85:9",
+                "common/ancillariesPageBase.js:85:9",
+                "common\\ancillariesPageBase.js:85:9",
+                "common/runner:85",
+                "parent folder/test file.js:4"
+        };
+        for (boolean githubActions : new boolean[] {false, true}) {
+            for (int i = 0; i < paths.length; i++) {
+                String body = "at Page.click (" + paths[i] + ")";
+                String message = "Failure at " + paths[i]
+                        + "; other: project/specs/other.js:8; see https://example.com/a/b/file.js and 1/2";
+                String xml = "<testsuite><testcase classname='Example' name='failed'><failure message=\""
+                        + org.apache.commons.lang3.StringEscapeUtils.escapeXml11(message) + "\">"
+                        + org.apache.commons.lang3.StringEscapeUtils.escapeXml11(body)
+                        + "</failure></testcase></testsuite>";
+                TestFailure failure = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs, githubActions)
+                        .testsFailures.values().iterator().next();
+                check(failure.failureToDisplay.equals("at Page.click (" + shortened[i] + ")\n: Failure at "
+                                + shortened[i] + "; other: specs/other.js:8; see https://example.com/a/b/file.js and 1/2\n"),
+                        "Report must shorten local paths in both frame and message without changing URLs or prose");
+                check(failure.failureToCompare.contains(paths[i]),
+                        "Shortening display paths must not alter comparison signatures");
+            }
+        }
+        String longPath = "/agent/" + String.join("/", java.util.Collections.nCopies(60, "workspace"))
+                + "/common/page.js:85:9";
+        String xml = "<testsuite><testcase classname='Example' name='failed'><failure message='failure'>"
+                + "at Page.click (" + longPath + ")</failure></testcase></testsuite>";
+        TestFailure failure = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs)
+                .testsFailures.values().iterator().next();
+        check(failure.failureToDisplay.equals("at Page.click (common/page.js:85:9)\n: failure\n"),
+                "Path shortening must occur before the display length limit");
+    }
+
         /**
          * Checks that displayed and compared failures start at the first stack frame, not a long heading.
          *
@@ -168,6 +213,8 @@ public class GitHubActionsTriageTest {
         private static void verifyFailureStacktrace(ToolArgs toolArgs) throws Exception {
         String firstFrame = "at ReservationSummarySectionComponent.clickBookNow "
             + "(/home/runner/work/example/example/qa/src/components/reservationSummarySection.component.ts:117:68)";
+        String displayedFrame = "at ReservationSummarySectionComponent.clickBookNow "
+            + "(components/reservationSummarySection.component.ts:117:68)";
         String lastFrame = "at /home/runner/work/example/example/qa/tests/guest-booking.spec.ts:37:5";
         String heading = String.join(" ", java.util.Collections.nCopies(24, "Guest booking scenario"));
         for (String lineBreak : new String[] {"\n", "\r\n", "&#10;"}) {
@@ -180,7 +227,7 @@ public class GitHubActionsTriageTest {
                 FailuresMatchResult result = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs, true);
                 check(result.testsFailures.size() == 1, "A failure with a long heading must produce one observation");
                 for (TestFailure failure : result.testsFailures.values()) {
-            check(failure.failureToDisplay.startsWith(firstFrame), "Displayed failure must start with the first stack frame");
+            check(failure.failureToDisplay.startsWith(displayedFrame), "Displayed failure must start with the shortened first stack frame");
             check(failure.failureToCompare.startsWith(firstFrame), "Failure comparisons must retain the first stack frame");
                 check(!failure.failureToDisplay.contains(lastFrame) && !failure.failureToCompare.contains(lastFrame),
                     "Only the first stacktrace line may appear in failure summaries and comparisons");
@@ -194,7 +241,7 @@ public class GitHubActionsTriageTest {
                 + "</error></testcase></testsuite>";
             FailuresMatchResult result = Main.matchJUnitReportFailures(xml, "1", toolArgs.jobUrl, toolArgs);
             check(result.testsFailures.size() == 1, "A labeled error stacktrace must produce a failure observation");
-            check(result.testsFailures.values().iterator().next().failureToDisplay.startsWith(firstFrame),
+            check(result.testsFailures.values().iterator().next().failureToDisplay.startsWith(displayedFrame),
                 "The first labeled stacktrace block must be used instead of the last block");
         }
         }
