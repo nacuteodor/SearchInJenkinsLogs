@@ -33,9 +33,9 @@ Use [generate_failures_triage_report.sh](https://github.com/nacuteodor/SearchInJ
  * grouping common failures - the 1st table;
  * comparison of the current build with the runs from the last 5 days: the new failed tests - the 2nd table; the failed tests with different failure message - the 3-rd table.;
 
-Failure summaries display local file paths using only the parent folder and filename, for example
-`common/ancillariesPageBase.js:85:9`. This requires no workspace configuration and leaves URLs
-unchanged. Grouping and historical comparison continue to use the full normalized failure signature.
+Failure summaries display local file paths and `file:///` URIs using only the parent folder and
+filename, for example `common/ancillariesPageBase.js:85:9`. This requires no workspace configuration
+and leaves web URLs unchanged. Grouping and historical comparison continue to use the full normalized failure signature.
 File references are recognized by an extension or a `:line` suffix.
 
 Failure paths may refer to a different Jenkins workspace than the reporting job. To normalize
