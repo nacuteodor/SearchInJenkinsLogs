@@ -79,6 +79,11 @@ public class Main {
 
     private static final String runsNumberUrlJsonPath = "$.runs[?(@.number == %d)].url";
     private static final String KEYS_SEPARATOR = "#";
+    private static final Pattern FAILURE_FILE_PATH = Pattern.compile(
+            "(?<![\\w./\\\\:@-])(?:(?:[A-Za-z]:[\\\\/]|[\\\\/]{1,2})"
+            + "(?:[^\\\\/\\r\\n:()\"'<>|?*]+[\\\\/])+[^\\\\/\\r\\n:()\"'<>|?*]+?"
+            + "|(?:[^\\\\/\\s:()\"'<>|?*]+[\\\\/])+[^\\\\/\\s:()\"'<>|?*]+?)"
+            + "(?:\\.[\\p{Alnum}_+-]+(?=:\\d|[\\s)\\],;\"']|$)|(?=:\\d))");
     static final String artifactsRelativePathJsonPath = "$.artifacts[*].relativePath";
     static final String buildsNumberJsonPath = "$.builds[*].number";
     static final String timestampJsonPath = "$.timestamp";
@@ -336,20 +341,20 @@ public class Main {
     }
 
     /**
-    * Scans failure/error nodes for one test and constructs normalized failure observations.
-    * Applies optional stability filtering and retains search matches separately from failures.
-    * Summaries start at the first stack frame in the first labeled trace block when available.
-    * Encoded newlines are normalized before selecting lines and applying the display length limit.
+     * Scans failure/error nodes for one test and constructs normalized failure observations.
+     * Applies optional stability filtering and retains search matches separately from failures.
+     * Summaries start at the first stack frame in the first labeled trace block when available.
+     * Display paths are shortened before the length limit; comparisons retain normalized paths.
      *
      * @param failureNodes the xml failure/error nodes for a test case element
-    * @param testUrl      test identity used as a multimap key
-    * @param testName     qualified test name for reports and stability filtering
-    * @param shortTestName original test name for issue matching
+     * @param testUrl      test identity used as a multimap key
+     * @param testName     qualified test name for reports and stability filtering
+     * @param shortTestName original test name for issue matching
      * @param buildNumber  build number
-    * @param nodeUrl      Jenkins node URL or GitHub artifact URL
-    * @param toolArgs     search, grouping, comparison, and stability options
-    * @param githubActions whether report links should point directly to GitHub artifacts
-    * @return matched identities and failure observations; stability observations are not collected here
+     * @param nodeUrl      Jenkins node URL or GitHub artifact URL
+     * @param toolArgs     search, grouping, comparison, and stability options
+     * @param githubActions whether report links should point directly to GitHub artifacts
+     * @return matched identities and failure observations; stability observations are not collected here
      */
     private static FailuresMatchResult matchTestCaseFailures(NodeList failureNodes, String testUrl, String testName, String shortTestName, String buildNumber, String nodeUrl, ToolArgs toolArgs, boolean githubActions) {
         List<String> matchedFailedTests = new ArrayList<>();
@@ -379,20 +384,45 @@ public class Main {
                 stacktrace = getFirstXLines(stacktrace.trim(), 1);
                 stacktrace = stacktrace.trim().isEmpty() ? stacktrace : stacktrace.concat(": ");
                 String failureToCompare = stacktrace.concat(getFirstXLines(message, 1));
-                testsFailures.put(testUrl, new TestFailure(buildNumber, nodeUrl, githubActions ? nodeUrl : buildTestReportLink(nodeUrl, testUrl), testName, shortTestName, failureToCompare, failureToCompare.length() >= 250 ? failureToCompare.substring(0, 250) + " ..." : failureToCompare));
+                String failureToDisplay = shortenFailurePaths(failureToCompare);
+                testsFailures.put(testUrl, new TestFailure(buildNumber, nodeUrl, githubActions ? nodeUrl : buildTestReportLink(nodeUrl, testUrl), testName, shortTestName, failureToCompare, failureToDisplay.length() >= 250 ? failureToDisplay.substring(0, 250) + " ..." : failureToDisplay));
             }
         }
         return new FailuresMatchResult(matchedFailedTests, testsFailures, null);
     }
 
     /**
+     * Shortens recognized local file paths to their parent folder and filename for display.
+     * Paths must have a filename extension or a line-number suffix; line and column numbers
+     * are preserved. The comparison signature is not modified.
+     *
+     * @param text normalized failure summary
+     * @return summary with recognized file paths shortened
+     */
+    private static String shortenFailurePaths(String text) {
+        Matcher matcher = FAILURE_FILE_PATH.matcher(text);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String path = matcher.group();
+            int lastSeparator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+            int previousSeparator = Math.max(path.lastIndexOf('/', lastSeparator - 1),
+                    path.lastIndexOf('\\', lastSeparator - 1));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(path.substring(previousSeparator + 1)));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    /**
      * Decodes up to four HTML-entity layers and normalizes line endings before failure summarization.
      * Repeated decoding handles nested escapes while bounding work on deeply escaped input.
+     * Removes the configured workspace-prefix matches, then the reporting workspace prefix
+     * selected from WORKSPACE, GITHUB_WORKSPACE, or the current directory, in that order.
      * The resulting plain text must still be escaped when inserted into HTML.
      *
      * @param text message or stacktrace obtained from the parsed JUnit XML
      * @param workspacePrefixPattern optional pattern matching a test workspace prefix
-     * @return decoded plain text using newline characters for line breaks
+     * @return decoded plain text with normalized line breaks and workspace prefixes removed
      */
     private static String normalizeFailureText(String text, Pattern workspacePrefixPattern) {
         for (int layer = 0; layer < 4; layer++) {
@@ -1216,7 +1246,7 @@ public class Main {
                     }
                     if (toolArgs.groupTestsFailures) {
                         for (Map.Entry<String, TestFailure> entry : completedProcess.testsFailures.entries()) {
-                            buildNodesFailures.putAll(String.valueOf(completedProcess.buildNumber).concat(KEYS_SEPARATOR).concat(entry.getKey()).concat(entry.getValue().failureToDisplay), entry.getValue());
+                            buildNodesFailures.putAll(String.valueOf(completedProcess.buildNumber).concat(KEYS_SEPARATOR).concat(entry.getKey()).concat(entry.getValue().failureToCompare), entry.getValue());
                         }
                     }
                 }

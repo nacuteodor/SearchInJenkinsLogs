@@ -33,7 +33,13 @@ Use [generate_failures_triage_report.sh](https://github.com/nacuteodor/SearchInJ
  * grouping common failures - the 1st table;
  * comparison of the current build with the runs from the last 5 days: the new failed tests - the 2nd table; the failed tests with different failure message - the 3-rd table.;
 
-Failure paths may refer to a different Jenkins workspace than the reporting job. Set the optional
+Failure summaries display local file paths using only the parent folder and filename, for example
+`common/ancillariesPageBase.js:85:9`. This requires no workspace configuration and leaves URLs
+unchanged. Grouping and historical comparison continue to use the full normalized failure signature.
+File references are recognized by an extension or a `:line` suffix.
+
+Failure paths may refer to a different Jenkins workspace than the reporting job. To normalize
+their prefixes for grouping and comparison, set the optional
 `FAILURE_WORKSPACE_PREFIX_REGEX` job parameter to a Java regular expression matching the **test**
 workspace prefix, including its trailing slash. For example, for a matrix workspace:
 
@@ -42,7 +48,7 @@ workspace prefix, including its trailing slash. For example, for a matrix worksp
 ```
 
 Adjust the pattern to the actual workspace layout; matching text is removed from failure messages
-and stacktraces before display, grouping, and comparison. Direct Java invocations can use
+and stacktraces before grouping and comparison. Direct Java invocations can use
 `-DfailureWorkspacePrefixRegex='...'`, or set `failureWorkspacePrefixRegex` in the JSON config.
 When no pattern is provided, the existing `WORKSPACE`, `GITHUB_WORKSPACE`, or current-directory
 prefix handling remains in effect. Rebuild the bundled JAR after changing the Java sources.
@@ -100,6 +106,7 @@ JUnit failure/error messages and stacktraces are normalized before grouping and 
 - HTML entities are decoded, including decimal and hexadecimal references, named entities, and up to four nested escaping layers. For example, `&#10;&#10;` becomes two newline characters, `&#xA;` becomes a newline, and `&quot;` becomes a quotation mark.
 - Windows and carriage-return line endings are normalized to newline characters.
 - If a `StackTrace:` or `Stack Trace:` section exists, the first section is used. The summary starts at its first `at ...` stack frame, skipping preceding test headings and error prose. Without a stack frame, the selected text's first line is retained.
+- Displayed local file paths retain only their parent folder and filename; grouping and comparison retain the full normalized paths.
 - The failure signature combines only the first selected stacktrace line with the first line of the decoded message; later stack frames are excluded. Display snippets contain at most 250 characters plus an ellipsis when truncated; grouping and comparison use the untruncated signature.
 
 For example, a summary can begin with the component method where the failure originated rather than the test's final caller:
